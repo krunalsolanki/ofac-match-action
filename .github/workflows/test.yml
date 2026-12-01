@@ -1,0 +1,53 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Clean list passes
+        id: clean
+        uses: ./
+        with:
+          file: test/clean.csv
+
+      - name: Potential matches fail the job
+        id: matches
+        continue-on-error: true
+        uses: ./
+        with:
+          file: test/potential-matches.csv
+          min-score: 90
+          report: reports/matches.json
+
+      - name: JSON input with hidden names, report only
+        id: json
+        uses: ./
+        with:
+          file: test/names.json
+          fail-on-match: false
+          hide-names: true
+
+      - name: Check the results
+        shell: bash
+        run: |
+          set -e
+          test "${{ steps.clean.outputs.rows }}" = "3"
+          test "${{ steps.clean.outputs.matches }}" = "0"
+          test "${{ steps.matches.outcome }}" = "failure"
+          grep -q '"rowsWithPotentialMatches": [1-9]' reports/matches.json
+          test "${{ steps.json.outputs.matches }}" = "1"
+          echo "All checks passed."

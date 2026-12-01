@@ -1,0 +1,75 @@
+name: OfacMatch OFAC SDN Screening
+description: Screen names from a CSV or JSON file against the OFAC SDN list, explain every score and fail the job on potential matches.
+author: Krunal Solanki
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  file:
+    description: Path to a CSV or JSON file of names to screen, relative to the workspace.
+    required: true
+  min-score:
+    description: Lowest name score (0-100) that counts as a potential match. Choose it from your own risk assessment.
+    required: false
+    default: "85"
+  fail-on-match:
+    description: Fail the job when any row has a potential match (true or false).
+    required: false
+    default: "true"
+  max-results:
+    description: Most potential matches to report for each row.
+    required: false
+    default: "3"
+  hide-names:
+    description: Leave names out of the job summary, logs and annotations (true or false). Use this when the repository's logs are public.
+    required: false
+    default: "false"
+  data-dir:
+    description: Folder with an offline copy of the list (SDN.CSV, ALT.CSV, ADD.CSV). Empty means download the current list from OFAC.
+    required: false
+    default: ""
+  report:
+    description: Where to write the JSON report.
+    required: false
+    default: ofacmatch-report.json
+
+outputs:
+  rows:
+    description: Number of rows screened.
+    value: ${{ steps.screen.outputs.rows }}
+  matches:
+    description: Number of rows with at least one potential match.
+    value: ${{ steps.screen.outputs.matches }}
+  report:
+    description: Path of the JSON report.
+    value: ${{ steps.screen.outputs.report }}
+  list-fingerprint:
+    description: Fingerprint of the SDN list that was used, for your records.
+    value: ${{ steps.screen.outputs.list-fingerprint }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up .NET
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Screen names with OfacMatch
+      id: screen
+      shell: bash
+      # Run from the action's own folder, so a global.json in your repository can't pick another .NET SDK.
+      # Relative paths in the inputs are still read from your workspace.
+      working-directory: ${{ github.action_path }}
+      env:
+        OFACMATCH_FILE: ${{ inputs.file }}
+        OFACMATCH_MIN_SCORE: ${{ inputs.min-score }}
+        OFACMATCH_FAIL_ON_MATCH: ${{ inputs.fail-on-match }}
+        OFACMATCH_MAX_RESULTS: ${{ inputs.max-results }}
+        OFACMATCH_HIDE_NAMES: ${{ inputs.hide-names }}
+        OFACMATCH_DATA_DIR: ${{ inputs.data-dir }}
+        OFACMATCH_REPORT: ${{ inputs.report }}
+        DOTNET_NOLOGO: "true"
+        DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+      run: dotnet run --file screen.cs
