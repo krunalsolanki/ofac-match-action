@@ -1,4 +1,4 @@
-#:package OfacMatch@2.2.0
+#:package OfacMatch@2.4.0
 #:property PublishAot=false
 
 // OfacMatch GitHub Action: screens the names in a CSV or JSON file against the OFAC SDN list.
